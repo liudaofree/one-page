@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "ONE-PAGE // 极客终端新标签页",
+  "short_name": "ONE-PAGE",
+  "version": "1.0.0",
+  "description": "极客终端风格的新标签页导航：分组卡片管理、聚合搜索、拖拽排序、书签导入与轻量工作台小组件。",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "permissions": [
+    "storage",
+    "bookmarks",
+    "favicon"
+  ],
+  "background": {
+    "service_worker": "scripts/background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "打开 ONE-PAGE 新标签页",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  }
+}
