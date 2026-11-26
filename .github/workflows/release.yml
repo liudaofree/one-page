@@ -1,0 +1,84 @@
+name: Package & Release Extension
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read version & validate manifest
+        id: meta
+        run: |
+          MANIFEST_VERSION=$(jq -r '.version' manifest.json)
+          if [ -z "$MANIFEST_VERSION" ] || [ "$MANIFEST_VERSION" = "null" ]; then
+            echo "::error::Invalid or missing version in manifest.json"
+            exit 1
+          fi
+
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            TAG_VERSION="${TAG#v}"
+            if [ "$TAG_VERSION" != "$MANIFEST_VERSION" ]; then
+              echo "::warning::Tag version ($TAG_VERSION) differs from manifest.json version ($MANIFEST_VERSION)"
+            fi
+            ZIP_NAME="one-page-${TAG}.zip"
+          else
+            TAG="v${MANIFEST_VERSION}"
+            ZIP_NAME="one-page-${TAG}.zip"
+          fi
+
+          echo "manifest_version=${MANIFEST_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Package extension zip
+        run: |
+          mkdir -p dist
+          zip -r "dist/${{ steps.meta.outputs.zip_name }}" \
+            manifest.json \
+            newtab.html \
+            icons \
+            scripts \
+            styles \
+            -x "*.DS_Store" "*Thumbs.db"
+          unzip -l "dist/${{ steps.meta.outputs.zip_name }}"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.zip_name }}
+          path: dist/${{ steps.meta.outputs.zip_name }}
+
+      - name: Create or update GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          ZIP_PATH="dist/${{ steps.meta.outputs.zip_name }}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP_PATH" --clobber
+          else
+            gh release create "$TAG" "$ZIP_PATH" \
+              --title "ONE-PAGE ${TAG}" \
+              --notes "$(cat <<'EOF'
+          ## 安装方法（Chrome / Edge）
+          1. 下载下方附件中的 `.zip` 压缩包并解压到一个固定文件夹。
+          2. 打开浏览器扩展管理页：`chrome://extensions/` 或 `edge://extensions/`。
+          3. 开启 **开发者模式**，点击 **加载已解压的扩展程序**，选择解压后的文件夹即可。
+          4. 新建标签页（`Ctrl + T`）即可生效。
+          EOF
+          )" \
+              --generate-notes
+          fi

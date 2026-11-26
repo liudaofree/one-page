@@ -10,3 +10,4 @@ desktop.ini
 # Local backups & logs
 *.log
 one-page-backup-*.json
+dist/
